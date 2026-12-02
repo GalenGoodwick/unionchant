@@ -5,7 +5,7 @@ import { verifyApiKey, requireScope } from '@/app/api/v1/auth'
 import { checkDeliberationAccess } from '@/lib/privacy'
 import { fireWebhookEvent } from '@/lib/webhooks'
 import {
-  addIdea, editIdea, canEdit, removeIdea, seat, leave, vote, propose, answer, forceBatch, closeSubmissions, tickReport, touch, present, batchState, index,
+  addIdea, editIdea, canEdit, removeIdea, seat, leave, vote, forceBatch, closeSubmissions, tickReport, touch, present, batchState, index,
   actionsFor, structure, expected, batchesAt, tallyOf, cellsOf, candidates, backersOf, submitted, leading, needOf, stageOf, mapOf, lookAt, resultOf, waitingOf, okId, trailOf, dealsAllowed,
   GRACE_MS, IDEA_GAP_MS, PRESENT_MS, TEXT_MAX, forceTier, facLapsed, facOpensAt, type Moec, type Batch, type Idea,
 } from '@/lib/fast-chant/engine'
@@ -17,7 +17,7 @@ import { withFast, FastClash, SEEN_EVERY_MS } from '@/lib/fast-chant/store'
 // the same actions and the same view, with Unity Chant's sign-in (web session · embed token · plugin
 // token), private-chant access, notifications and webhooks in place of Dockstar's spaces.
 // GET: the board as one person sees it (reads count you as present, and apply run-out countdowns).
-// POST: idea · edit · unidea · seat · leave · vote · propose · yes — and for facilitators:
+// POST: idea · edit · unidea · seat · leave · vote — and for facilitators:
 // force/call (a batch, 15 s grace) · advance (the tier) · close (gathering, 15 s grace) · facilitate.
 
 export const runtime = 'nodejs'
@@ -256,16 +256,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         }
         case 'leave': err = leave(m, userId); break
         case 'vote': err = vote(m, userId, b.points as never, checkVote, Math.random, now, b.batchId || undefined); break
-        case 'propose': {
-          const r = propose(m, userId, name, String(b.batchId || ''), String(b.text || ''), now)
-          if (typeof r === 'string') err = r; else { err = null; extra.outcome = r.outcome }
+        case 'propose':
+        case 'yes': // rewriting the wildcard's text together: not offered yet (the W place itself is filled automatically)
+          err = 'not available yet'
           break
-        }
-        case 'yes': {
-          const r = answer(m, userId, String(b.batchId || ''), String(b.proposalId || ''), now)
-          if (typeof r === 'string') err = r; else { err = null; extra.outcome = r.outcome }
-          break
-        }
         case 'call':
         case 'force': { // decide with the votes that are in — a facilitator tool (voters never call a table)
           if (!fac) { err = 'only a facilitator can complete a batch'; break }

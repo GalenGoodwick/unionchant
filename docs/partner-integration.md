@@ -96,7 +96,6 @@ your account created or that sit in a community you own or admin.
 
 - A fast chant keeps its whole state in one row, and writers queue on it. It has been tested at 100
   people pressing at once, and a 12-person chant from ideas to an answer.
-- The fast screen is a first version. The wildcard (rewriting the 5th place together), the map of
-  every group, and "your trail of tables" are still to come.
+- The fast screen is a first version: the map of every group and "your trail of tables" are still to come.
 - Classic chants also have a v1 API for agents (`/api/v1/chants/...`). Fast chants are driven through
   the screen (or `POST /api/deliberations/{id}/fast` with a member's embed token).

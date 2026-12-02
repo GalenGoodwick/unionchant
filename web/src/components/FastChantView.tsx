@@ -4,7 +4,7 @@
 // One panel that follows you through the chant: add ideas → sit at a table → spend 10 points →
 // lock in → take the next table → the answer. Polls /api/deliberations/[id]/fast every 2 s.
 // Used by the docked chant in the feed and by ChantSimulator (the /embed route).
-// First slice: the wildcard proposals, the map and your trail of tables are still to come.
+// First slice: the map and your trail of tables are still to come.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BUDGET, spent, setPoints, capFor, type Allocation } from '@/lib/fast-chant/points'
