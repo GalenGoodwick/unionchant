@@ -1,14 +1,19 @@
 // FAST CHANT STORE — one FastChant row per chant holds the whole engine state (engine.ts).
 // Dockstar keeps a chant in one process's memory; Unity Chant runs on many serverless
-// instances at once, so every write is guarded by `rev`: read, change, then
-// "update where rev = what I read". A clash means someone else wrote first — read again
-// and redo the change (the engine is deterministic given its inputs, so a redo is safe).
+// instances at once, so writers queue on the row: a write locks it (SELECT … FOR UPDATE),
+// changes it and lets go. Optimistic read-and-retry lost writes when a room pressed at once
+// (14 of 30 simultaneous ideas gave up) — a queue never does. Reads that change nothing
+// never lock. `rev` counts writes.
 
 import { prisma } from '@/lib/prisma'
 import type { Prisma } from '@prisma/client'
 import { fresh, stageOf, type Moec } from './engine'
 
-const RETRIES = 8
+// how long a writer may wait in the queue / hold the row. A whole room voting at once
+// queues ~150 short writes; each holds the row for a few milliseconds.
+const QUEUE_WAIT_MS = 10_000
+const HOLD_MS = 20_000
+
 // presence is kept by writing `seen`; polls arrive every ~2 s per person, so a read only
 // saves a fresher `seen` once it is this stale. Well inside PRESENT_MS (2 min).
 export const SEEN_EVERY_MS = 30_000
@@ -44,30 +49,37 @@ export async function readFast(deliberationId: string): Promise<{ m: Moec; rev: 
 }
 
 /**
- * Change a chant under the lock. `change` gets a fresh copy each attempt and returns
- * `{ save, value }`; nothing is written unless save is true. Throws FastClash after
- * RETRIES lost races (the caller answers 503 — the person's panel simply retries).
+ * Change a chant under the row lock. `change` gets the state and returns `{ save, value }`;
+ * nothing is written unless save is true. It first runs on an unlocked read — a read that
+ * changes nothing (most polls) returns without ever locking — and runs again on the locked
+ * row when it does save, so it must start from scratch each call (reset anything it collects).
+ * Throws FastClash when the queue is too long (the caller answers 503; the panel retries).
  */
 export async function withFast<T>(
   deliberationId: string,
   change: (m: Moec, rev: number) => { save: boolean; value: T } | Promise<{ save: boolean; value: T }>,
 ): Promise<{ value: T; m: Moec; saved: boolean } | null> {
-  for (let i = 0; i < RETRIES; i++) {
-    const got = await readFast(deliberationId)
-    if (!got) return null
-    const { save, value } = await change(got.m, got.rev)
-    if (!save) return { value, m: got.m, saved: false }
-    const r = await prisma.fastChant.updateMany({
-      where: { deliberationId, rev: got.rev },
-      data: { state: got.m as unknown as Prisma.InputJsonValue, rev: { increment: 1 } },
-    })
-    if (r.count === 1) {
-      await syncPhase(deliberationId, got.m)
-      return { value, m: got.m, saved: true }
-    }
-    await new Promise((res) => setTimeout(res, 5 + Math.random() * 20 * (i + 1)))
+  const peek = await readFast(deliberationId)
+  if (!peek) return null
+  const first = await change(peek.m, peek.rev)
+  if (!first.save) return { value: first.value, m: peek.m, saved: false }
+  let out: { value: T; m: Moec; saved: boolean } | null
+  try {
+    out = await prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<{ state: unknown; rev: number }[]>`SELECT "state", "rev" FROM "FastChant" WHERE "deliberationId" = ${deliberationId} FOR UPDATE`
+      if (!rows.length) return null
+      const m = rows[0].state as Moec
+      const { save, value } = await change(m, rows[0].rev)
+      if (save) await tx.fastChant.update({ where: { deliberationId }, data: { state: m as unknown as Prisma.InputJsonValue, rev: { increment: 1 } } })
+      return { value, m, saved: save }
+    }, { maxWait: QUEUE_WAIT_MS, timeout: HOLD_MS })
+  } catch (e) {
+    const code = (e as { code?: string }).code
+    if (code === 'P2028' || code === 'P2024') throw new FastClash('busy — try again') // queue/pool timeout
+    throw e
   }
-  throw new FastClash('busy — try again')
+  if (out?.saved) await syncPhase(deliberationId, out.m)
+  return out
 }
 
 // Keep the Deliberation row's phase honest so feeds, cards and listings read a fast chant

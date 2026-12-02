@@ -65,17 +65,17 @@ afterAll(async () => {
 })
 
 describe('fast chant', () => {
-  it('loses nothing when 30 people submit at the same instant (the rev lock)', async () => {
-    const [host, ...rest] = await people(30)
+  it('loses nothing when 100 people submit at the same instant (writers queue on the row)', async () => {
+    const [host, ...rest] = await people(100)
     const id = await fastChant(host, 0) // no goal: gathering stays open
     const results = await Promise.all([host, ...rest].map((u, i) => post(id, u, { action: 'idea', text: `idea number ${i}` })))
     expect(results.filter((r) => r.status !== 200)).toEqual([])
     const row = await state(id)
     const m = row.state as unknown as Moec
-    expect(m.ideas.length).toBe(30)
-    expect(new Set(m.ideas.map((i) => i.by.id)).size).toBe(30)
-    expect(row.rev).toBeGreaterThanOrEqual(30)
-    expect(await prisma.deliberationMember.count({ where: { deliberationId: id } })).toBe(30)
+    expect(m.ideas.length).toBe(100)
+    expect(new Set(m.ideas.map((i) => i.by.id)).size).toBe(100)
+    expect(row.rev).toBe(100)
+    expect(await prisma.deliberationMember.count({ where: { deliberationId: id } })).toBe(100)
   }, 60_000)
 
   it('runs a whole chant: ideas → tables → one answer, with everyone acting at once', async () => {
@@ -119,6 +119,19 @@ describe('fast chant', () => {
     expect((await view(id, stranger)).status).toBe(404)
     expect((await post(id, stranger, { action: 'idea', text: 'let me in' })).status).toBe(404)
     expect((await view(id, host)).status).toBe(200)
+  })
+
+  it("opens a community-only fast chant to the community's members (a partner app's members)", async () => {
+    const [host, member, stranger] = await people(3)
+    const c = await prisma.community.create({ data: { name: tag, slug: tag, creatorId: host, members: { create: [{ userId: host, role: 'OWNER' }, { userId: member, role: 'MEMBER' }] } } })
+    const id = await fastChant(host, 5, { isPublic: false })
+    await prisma.deliberation.update({ where: { id }, data: { communityId: c.id } })
+    expect((await post(id, member, { action: 'idea', text: 'from the community' })).status).toBe(200)
+    expect((await view(id, member)).status).toBe(200)
+    expect((await view(id, stranger)).status).toBe(404)
+    await prisma.deliberation.update({ where: { id }, data: { communityId: null } })
+    await prisma.communityMember.deleteMany({ where: { communityId: c.id } })
+    await prisma.community.delete({ where: { id: c.id } })
   })
 
   it('lets only the facilitator move it along until their window lapses', async () => {

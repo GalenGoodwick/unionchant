@@ -14,7 +14,7 @@ export async function checkDeliberationAccess(
 ): Promise<{ allowed: boolean; deliberation: { isPublic: boolean } | null }> {
   const deliberation = await prisma.deliberation.findUnique({
     where: { id: deliberationId },
-    select: { isPublic: true },
+    select: { isPublic: true, communityId: true },
   })
 
   if (!deliberation) {
@@ -54,5 +54,17 @@ export async function checkDeliberationAccess(
     },
   })
 
-  return { allowed: !!membership, deliberation }
+  if (membership) return { allowed: true, deliberation }
+
+  // A community-only chant (private, in a community) is open to that community's members —
+  // how a partner app's members reach the chants made for their community.
+  if (deliberation.communityId) {
+    const cm = await prisma.communityMember.findUnique({
+      where: { communityId_userId: { communityId: deliberation.communityId, userId: user.id } },
+      select: { id: true },
+    })
+    if (cm) return { allowed: true, deliberation }
+  }
+
+  return { allowed: false, deliberation }
 }

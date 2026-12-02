@@ -113,7 +113,20 @@ export async function POST(req: NextRequest) {
       isPublic = true,
       chantMode = 'classic',
       continuousFlow = false,
+      communityId,
+      communityOnly = false,
     } = body || {}
+
+    // a chant for a community: only its owners/admins may make one (a partner app's key)
+    if (communityId != null) {
+      const role = await prisma.communityMember.findUnique({
+        where: { communityId_userId: { communityId: String(communityId), userId: auth.user.id } },
+        select: { role: true },
+      })
+      if (!role || !['OWNER', 'ADMIN'].includes(role.role)) {
+        return NextResponse.json({ error: 'communityId: you must be an owner or admin of that community' }, { status: 403 })
+      }
+    }
 
     if (!question?.trim()) {
       return NextResponse.json({ error: 'question is required' }, { status: 400 })
@@ -138,7 +151,8 @@ export async function POST(req: NextRequest) {
         cellSize: cs,
         ideaGoal: !fast && ideaGoal != null ? Number(ideaGoal) : null,
         allowAI: !!allowAI,
-        isPublic: !!isPublic,
+        isPublic: communityId != null && communityOnly ? false : !!isPublic,
+        ...(communityId != null && { communityId: String(communityId) }),
         chantMode: mode,
         continuousFlow: !fast && !!continuousFlow,
         // fast = Dockstar's Factory Chant: the whole chant lives in one FastChant state
