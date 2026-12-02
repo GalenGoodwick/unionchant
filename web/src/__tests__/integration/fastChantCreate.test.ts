@@ -13,6 +13,7 @@ vi.mock('next-auth', async (orig) => ({ ...(await orig<object>()), getServerSess
 
 import { POST as webCreate } from '@/app/api/deliberations/route'
 import { POST as apiCreate } from '@/app/api/v1/chants/route'
+import { POST as fastAct, GET as fastView } from '@/app/api/deliberations/[id]/fast/route'
 
 const tag = 'fastmake-' + Date.now()
 const ids = { users: [] as string[], communities: [] as string[] }
@@ -73,6 +74,21 @@ describe('creating a fast chant', () => {
     expect([d.communityId, d.isPublic]).toEqual([c.id, false])
     const m = await stateOf(d.id)
     expect([m.goal, m.facWindow]).toEqual([12, 15 * 60_000])
+  })
+
+  it("a partner's server runs its fast chant with its key: start voting as the facilitator", async () => {
+    const owner = await person('runner'), a = await person('a'), b = await person('b')
+    const key = await keyFor(owner.id)
+    const made = await (await apiCreate(json('http://t/api/v1/chants', { question: `${tag} run?`, chantMode: 'fast', ideaGoal: 0 }, { authorization: `Bearer ${key}` }))).json()
+    const ctx = { params: Promise.resolve({ id: made.id }) }
+    for (const u of [a, b]) {
+      const k = await keyFor(u.id)
+      expect((await fastAct(json(`http://t/x`, { action: 'idea', text: 'idea from ' + u.name }, { authorization: `Bearer ${k}` }), ctx)).status).toBe(200)
+    }
+    expect((await fastAct(json(`http://t/x`, { action: 'close' }, { authorization: `Bearer ${key}` }), ctx)).status).toBe(200)
+    const v = await (await fastView(new NextRequest('http://t/x', { headers: { authorization: `Bearer ${key}` } }), ctx)).json()
+    expect([v.canFacilitate, v.closingAt !== null]).toEqual([true, true])
+    expect((await fastAct(json(`http://t/x`, { action: 'close' }, { authorization: 'Bearer uc_ak_not-a-real-key' }), ctx)).status).toBe(401)
   })
 
   it("from the API: refuses a chant in a community the key's owner does not run", async () => {

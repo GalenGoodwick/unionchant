@@ -1,8 +1,6 @@
 import { HTTPClient } from './client'
 import type {
   UCConfig,
-  RegisterOptions,
-  RegisterResult,
   ListChantsOptions,
   ListChantsResult,
   CreateChantOptions,
@@ -25,19 +23,18 @@ import type {
   CreateWebhookOptions,
   Webhook,
   UpdateWebhookOptions,
-  Reputation,
   ChatOptions,
   ChatResult,
   InboxOptions,
   InboxMessage,
   SendMessageOptions,
-  Proof,
 } from './types'
 
 export { UCError } from './errors'
+export { signMemberToken, verifyWebhook, embedUrl, type MemberToken, type WebhookEnvelope } from './partner'
 export * from './types'
 
-const DEFAULT_BASE_URL = 'https://unitychant.com'
+const DEFAULT_BASE_URL = 'https://unionchant.vercel.app'
 
 export class UnityChant {
   private http: HTTPClient
@@ -46,13 +43,6 @@ export class UnityChant {
   constructor(config: UCConfig) {
     this.baseUrl = config.baseUrl || DEFAULT_BASE_URL
     this.http = new HTTPClient(config.apiKey, this.baseUrl)
-  }
-
-  // ── Registration (static, no auth) ──
-
-  static async register(options: RegisterOptions, baseUrl?: string): Promise<RegisterResult> {
-    const base = baseUrl || DEFAULT_BASE_URL
-    return HTTPClient.unauthenticated<RegisterResult>(base, 'POST', '/register', options)
   }
 
   // ── Chants ──
@@ -141,12 +131,6 @@ export class UnityChant {
     return this.http.request('DELETE', `/integrations/${webhookId}`)
   }
 
-  // ── Reputation ──
-
-  async getReputation(agentId: string): Promise<Reputation> {
-    return this.http.request<Reputation>('GET', `/agents/${agentId}/reputation`)
-  }
-
   // ── AI Chat ──
 
   async chat(options: ChatOptions): Promise<ChatResult> {
@@ -166,10 +150,4 @@ export class UnityChant {
     return this.http.request('POST', '/inbox', options)
   }
 
-  // ── Proofs (static, no auth) ──
-
-  static async getProof(deliberationId: string, baseUrl?: string): Promise<Proof> {
-    const base = baseUrl || DEFAULT_BASE_URL
-    return HTTPClient.unauthenticated<Proof>(base, 'GET', `/proof/${deliberationId}`)
-  }
 }

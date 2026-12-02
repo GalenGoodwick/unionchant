@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { resolveSimulatorUser } from '@/lib/simulator-auth'
+import { verifyApiKey, requireScope } from '@/app/api/v1/auth'
 import { checkDeliberationAccess } from '@/lib/privacy'
 import { fireWebhookEvent } from '@/lib/webhooks'
 import {
@@ -83,13 +84,27 @@ function activityOf<T>(id: string, now: number, make: () => T): T {
   const list = make(); activityCache.set(id, { at: now, list }); return list
 }
 
+// who is asking: a web session, a member's embed/plugin token — or an API key (a partner's server
+// acting as the key's owner, e.g. the creator starting voting or advancing a tier)
+async function whoAsks(req: NextRequest, write: boolean): Promise<{ ok: true; user: { id: string; email: string | null; name: string | null } } | { ok: false; res: NextResponse }> {
+  if (req.headers.get('authorization')?.startsWith('Bearer uc_ak_')) {
+    const k = await verifyApiKey(req)
+    if (!k.authenticated) return { ok: false, res: k.response }
+    if (write) { const no = requireScope(k.scopes, 'write'); if (no) return { ok: false, res: no } }
+    return { ok: true, user: k.user }
+  }
+  const who = await resolveSimulatorUser(req)
+  return who.authenticated ? { ok: true, user: who.user } : { ok: false, res: NextResponse.json({ error: who.error }, { status: who.status }) }
+}
+
 const busy = () => NextResponse.json({ error: 'busy — try again' }, { status: 503, headers: { 'Retry-After': '1' } })
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const u = req.nextUrl
-  const who = await resolveSimulatorUser(req)
-  const me = who.authenticated ? who.user : null
+  const who = await whoAsks(req, false)
+  if (!who.ok && req.headers.get('authorization')?.startsWith('Bearer uc_ak_')) return who.res // a bad key is an error, not a visitor
+  const me = who.ok ? who.user : null
   const chant = await chantOf(id)
   if (!chant) return NextResponse.json({ error: 'no such fast chant' }, { status: 404 })
   if (!chant.isPublic) { const a = await checkDeliberationAccess(id, me?.email); if (!a.allowed) return NextResponse.json({ error: 'no such fast chant' }, { status: 404 }) }
@@ -186,8 +201,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   let b: Body
   try { b = await req.json() } catch { return NextResponse.json({ error: 'bad json' }, { status: 400 }) }
   if (!b || typeof b !== 'object' || Array.isArray(b)) return NextResponse.json({ error: 'bad json' }, { status: 400 })
-  const who = await resolveSimulatorUser(req)
-  if (!who.authenticated) return NextResponse.json({ error: who.error }, { status: who.status })
+  const who = await whoAsks(req, true)
+  if (!who.ok) return who.res
   const userId = who.user.id
   if (!okId(userId)) return NextResponse.json({ error: "that account can't take part" }, { status: 400 })
   const chant = await chantOf(id)

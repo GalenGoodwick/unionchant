@@ -83,6 +83,14 @@ export interface CreateChantOptions {
   cellSize?: number
   allowAI?: boolean
   fastCell?: boolean
+  /** 'classic' = pure democratic (cells of 5, tier by tier); 'fast' = Factory Chant (people flow table to table) */
+  chantMode?: 'classic' | 'fast'
+  /** fast only: minutes the facilitator may go quiet before anyone present can move the chant along (0 = never; default 60) */
+  facWindowMinutes?: number
+  /** make the chant in this community (your key's owner must be its owner or admin) */
+  communityId?: string
+  /** with communityId: only the community's members can see and take part */
+  communityOnly?: boolean
   callbackUrl?: string
 }
 

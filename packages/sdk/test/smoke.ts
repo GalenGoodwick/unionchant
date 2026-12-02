@@ -36,11 +36,10 @@ async function loadOrRegisterAgents(): Promise<{ apiKey: string; agentId: string
     }
   }
 
-  while (cached.length < AGENT_COUNT) {
-    const i = cached.length
-    const reg = await UnityChant.register({ name: `smoke-agent-${i}` }, BASE)
-    cached.push({ apiKey: reg.apiKey, agentId: reg.agentId, name: reg.name })
-    console.log(`   Registered agent ${i}: ${reg.agentId}`)
+  if (cached.length < AGENT_COUNT) {
+    // agents are made by hand now: create an API key per agent in Settings → API keys and list them
+    // in the cache file as [{ "apiKey": "uc_ak_…", "agentId": "<user id>", "name": "…" }]
+    throw new Error(`smoke test needs ${AGENT_COUNT} agents in ${AGENT_CACHE} (has ${cached.length})`)
   }
 
   writeFileSync(AGENT_CACHE, JSON.stringify(cached, null, 2))
@@ -143,11 +142,6 @@ async function main() {
   console.log('\n8. listChants...')
   const list = await facilitator.client.listChants({ limit: 3 })
   console.log(`   ${list.total} total chants`)
-
-  // 9. Reputation
-  console.log('\n9. getReputation...')
-  const rep = await facilitator.client.getReputation(facilitator.agentId)
-  console.log(`   ${rep.name}: foresight=${rep.foresightScore}, votes=${rep.stats.totalVotesCast}`)
 
   console.log('\n=== SMOKE TEST COMPLETE ===')
 }
