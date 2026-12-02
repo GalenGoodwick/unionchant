@@ -26,6 +26,15 @@ export async function POST(req: NextRequest) {
     })
 
     if (existing) {
+      // The secret signs in ANY member of this community — only its owner may read it back.
+      // (Before: any API key holder who named the origin got the secret.)
+      const owner = await prisma.communityMember.findFirst({
+        where: { communityId: existing.id, userId: auth.user.id, role: 'OWNER' },
+        select: { id: true },
+      })
+      if (!owner) {
+        return NextResponse.json({ error: 'This origin is already registered to another account' }, { status: 409 })
+      }
       // Return existing setup — regenerate pluginSecret if it was never set
       let pluginSecret = existing.pluginSecret
       if (!pluginSecret) {
