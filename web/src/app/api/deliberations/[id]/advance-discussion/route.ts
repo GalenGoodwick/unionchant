@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { refuseFast } from '@/lib/fast-chant/guard'
 
 // POST /api/deliberations/[id]/advance-discussion
 // Facilitator manually advances DELIBERATING cells to VOTING
@@ -11,6 +12,7 @@ export async function POST(
 ) {
   try {
     const { id } = await params
+    { const fast = await refuseFast(id); if (fast) return fast }
     const session = await getServerSession(authOptions)
 
     if (!session?.user?.email) {

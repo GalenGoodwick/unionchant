@@ -6,6 +6,7 @@ import { processCellResults } from '@/lib/voting'
 import { Prisma } from '@prisma/client'
 import { fireWebhookEvent } from '@/lib/webhooks'
 import { recordTaskCompletion } from '@/lib/rate-limit'
+import { refuseFast } from '@/lib/fast-chant/guard'
 
 // POST /api/v1/chants/:id/vote — Cast XP vote in your current cell
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -18,6 +19,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (rateErr) return rateErr
 
     const { id } = await params
+
+    { const fast = await refuseFast(id); if (fast) return fast }
     const userId = auth.user.id
 
     const body = await req.json()

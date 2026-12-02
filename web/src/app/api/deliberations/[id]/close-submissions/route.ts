@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { processCellResults, checkTierCompletion } from '@/lib/voting'
+import { refuseFast } from '@/lib/fast-chant/guard'
 
 // POST /api/deliberations/[id]/close-submissions
 // Continuous flow: close tier 1 submissions, batch remaining ideas, advance to tier 2
@@ -17,6 +18,8 @@ export async function POST(
     }
 
     const { id } = await params
+
+    { const fast = await refuseFast(id); if (fast) return fast }
 
     const user = await prisma.user.findUnique({
       where: { email: session.user.email },

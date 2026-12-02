@@ -7,6 +7,7 @@ import { checkDeliberationAccess } from '@/lib/privacy'
 import { checkAndTransitionDeliberation } from '@/lib/timer-processor'
 import { atomicJoinCell } from '@/lib/voting'
 import { ensureDynamicCellAssignment } from '@/lib/dynamic-cells'
+import { refuseFast } from '@/lib/fast-chant/guard'
 
 // POST /api/deliberations/[id]/enter - Join a voting cell
 export async function POST(
@@ -25,6 +26,8 @@ export async function POST(
     }
 
     const { id: deliberationId } = await params
+
+    { const fast = await refuseFast(deliberationId); if (fast) return fast }
 
     // Privacy gate
     const access = await checkDeliberationAccess(deliberationId, session.user.email)

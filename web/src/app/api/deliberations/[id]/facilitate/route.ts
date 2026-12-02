@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { processCellResults, checkTierCompletion } from '@/lib/voting'
 import { tryAdvanceContinuousFlowTier } from '@/lib/continuous-flow'
 import { isAdmin } from '@/lib/admin'
+import { refuseFast } from '@/lib/fast-chant/guard'
 
 // POST /api/deliberations/[id]/facilitate — Facilitator actions (creator-only)
 // Auth: NextAuth session OR CG signed token (via resolveSimulatorUser)
@@ -14,6 +15,7 @@ export async function POST(
 ) {
   try {
     const { id } = await params
+    { const fast = await refuseFast(id); if (fast) return fast }
     const auth = await resolveSimulatorUser(req)
 
     if (!auth.authenticated) {

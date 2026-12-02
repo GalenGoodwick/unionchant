@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { isAdmin } from '@/lib/admin'
+import { refuseFast } from '@/lib/fast-chant/guard'
 
 // POST /api/deliberations/[id]/release-extra-votes
 // Facilitator action: open a window for users with completed cells to join a second cell
@@ -17,6 +18,8 @@ export async function POST(
     }
 
     const { id: deliberationId } = await params
+
+    { const fast = await refuseFast(deliberationId); if (fast) return fast }
 
     const user = await prisma.user.findUnique({
       where: { email: session.user.email },

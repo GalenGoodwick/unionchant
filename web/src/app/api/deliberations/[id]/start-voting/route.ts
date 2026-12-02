@@ -4,6 +4,7 @@ import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { startVotingPhase } from '@/lib/voting'
 import { startSynthesisTier } from '@/lib/synthesis'
+import { refuseFast } from '@/lib/fast-chant/guard'
 
 // POST /api/deliberations/[id]/start-voting - Transition to voting phase
 export async function POST(
@@ -12,6 +13,7 @@ export async function POST(
 ) {
   try {
     const { id } = await params
+    { const fast = await refuseFast(id); if (fast) return fast }
     const session = await getServerSession(authOptions)
 
     if (!session?.user?.email) {

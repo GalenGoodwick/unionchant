@@ -5,6 +5,8 @@ import { prisma } from '@/lib/prisma'
 import { cached } from '@/lib/cache'
 
 import { isAdmin } from '@/lib/admin'
+import type { Prisma } from '@prisma/client'
+import { newFastState, fastSettingsOf } from '@/lib/fast-chant/store'
 import { isTempUser } from '@/lib/auth'
 import { sendEmail } from '@/lib/email'
 import { followedNewDelibEmail } from '@/lib/email-templates'
@@ -243,7 +245,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Validate ideaGoal for AI chants — must be a multiple of cellSize
-    if (allowAI && ideaGoal) {
+    if (allowAI && ideaGoal && chantMode !== 'fast') {
       const cs = 5 // default cellSize
       if (ideaGoal % cs !== 0) {
         return NextResponse.json({
@@ -342,6 +344,9 @@ export async function POST(req: NextRequest) {
         ...(memberGoal && { memberGoal }),
         ...(allowAI !== undefined && { allowAI: Boolean(allowAI) }),
         ...(chantMode === 'synthesis' && isAdminUser && { chantMode: 'synthesis' }),
+        // fast = Dockstar's Factory Chant: its goal lives in the FastChant state, not ideaGoal
+        ...(chantMode === 'fast' && { chantMode: 'fast', ideaGoal: null, memberGoal: null, continuousFlow: false, accumulationEnabled: false }),
+        ...(chantMode === 'fast' && { fastChant: { create: { state: newFastState(fastSettingsOf(body), Date.now()) as unknown as Prisma.InputJsonValue } } }),
         // Community integration
         ...(communityId && { communityId }),
         ...(communityOnly && communityId && { isPublic: false }),

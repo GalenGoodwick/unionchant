@@ -5,6 +5,7 @@ import { processCellResults } from '@/lib/voting'
 import { invalidate } from '@/lib/cache'
 import { checkAutoComplete } from '@/lib/dynamic-cells'
 import { trackEvent } from '@/lib/funnel'
+import { refuseFast } from '@/lib/fast-chant/guard'
 
 const FCFS_CELL_SIZE = 5
 
@@ -16,6 +17,7 @@ export async function POST(
 ) {
   try {
     const { id } = await params
+    { const fast = await refuseFast(id); if (fast) return fast }
     const auth = await resolveSimulatorUser(req)
 
     if (!auth.authenticated) {

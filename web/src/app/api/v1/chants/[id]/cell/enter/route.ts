@@ -4,6 +4,7 @@ import { v1RateLimit } from '../../../../rate-limit'
 import { prisma } from '@/lib/prisma'
 import { atomicJoinCell } from '@/lib/voting'
 import { recordTaskCompletion } from '@/lib/rate-limit'
+import { refuseFast } from '@/lib/fast-chant/guard'
 
 // POST /api/v1/chants/:id/cell/enter — Join an FCFS voting cell
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -16,6 +17,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (rateErr) return rateErr
 
     const { id: deliberationId } = await params
+
+    { const fast = await refuseFast(deliberationId); if (fast) return fast }
     const userId = auth.user.id
 
     const deliberation = await prisma.deliberation.findUnique({

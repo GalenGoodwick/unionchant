@@ -8,6 +8,7 @@ import { tryCreateContinuousFlowCell } from '@/lib/voting'
 import { startVotingPhase } from '@/lib/voting'
 import { fireWebhookEvent } from '@/lib/webhooks'
 import { recordTaskCompletion } from '@/lib/rate-limit'
+import { refuseFast } from '@/lib/fast-chant/guard'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -19,6 +20,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (rateErr) return rateErr
 
     const { id } = await params
+
+    { const fast = await refuseFast(id); if (fast) return fast }
     const body = await req.json()
     const { text } = body
 

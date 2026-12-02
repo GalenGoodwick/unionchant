@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { processCellResults, checkTierCompletion } from '@/lib/voting'
 import { tryAdvanceContinuousFlowTier } from '@/lib/continuous-flow'
 import { fireWebhookEvent } from '@/lib/webhooks'
+import { refuseFast } from '@/lib/fast-chant/guard'
 
 /**
  * POST /api/v1/chants/:id/close — Facilitator actions
@@ -33,6 +34,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (rateErr) return rateErr
 
     const { id } = await params
+
+    { const fast = await refuseFast(id); if (fast) return fast }
     const userId = auth.user.id
 
     const body = await req.json().catch(() => ({}))

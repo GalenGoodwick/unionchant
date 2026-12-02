@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { canAdvanceWithPartialCompletion, checkTierCompletion, processCellResults, forcePartialBatchResolution } from '@/lib/voting'
+import { refuseFast } from '@/lib/fast-chant/guard'
 
 // POST /api/deliberations/[id]/advance-partial
 // Advance tier with only completed cells (don't force incomplete cells)
@@ -18,6 +19,8 @@ export async function POST(
     }
 
     const { id } = await params
+
+    { const fast = await refuseFast(id); if (fast) return fast }
 
     const user = await prisma.user.findUnique({
       where: { email: session.user.email },

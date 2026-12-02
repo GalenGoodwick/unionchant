@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { verifyApiKey, requireScope } from '../auth'
 import { prisma } from '@/lib/prisma'
 import { v1RateLimit } from '../rate-limit'
+import type { Prisma } from '@prisma/client'
+import { newFastState, fastSettingsOf } from '@/lib/fast-chant/store'
 
 // GET /api/v1/chants — Browse active public chants
 export async function GET(req: NextRequest) {
@@ -117,8 +119,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'question is required' }, { status: 400 })
     }
 
+    const mode = typeof chantMode === 'string' && ['classic', 'fast'].includes(chantMode) ? chantMode : 'classic'
+    const fast = mode === 'fast'
     const cs = Math.min(7, Math.max(3, Number(cellSize) || 5))
-    if (ideaGoal != null && Number(ideaGoal) % cs !== 0) {
+    if (!fast && ideaGoal != null && Number(ideaGoal) % cs !== 0) {
       return NextResponse.json({
         error: `ideaGoal must be a multiple of cellSize (${cs}). Try ${Math.ceil(Number(ideaGoal) / cs) * cs}.`,
       }, { status: 400 })
@@ -132,11 +136,13 @@ export async function POST(req: NextRequest) {
         context: context?.trim() || null,
         tags: Array.isArray(tags) ? tags.slice(0, 10).map(String) : [],
         cellSize: cs,
-        ideaGoal: ideaGoal != null ? Number(ideaGoal) : null,
+        ideaGoal: !fast && ideaGoal != null ? Number(ideaGoal) : null,
         allowAI: !!allowAI,
         isPublic: !!isPublic,
-        chantMode: typeof chantMode === 'string' ? chantMode : 'classic',
-        continuousFlow: !!continuousFlow,
+        chantMode: mode,
+        continuousFlow: !fast && !!continuousFlow,
+        // fast = Dockstar's Factory Chant: the whole chant lives in one FastChant state
+        ...(fast && { fastChant: { create: { state: newFastState(fastSettingsOf(body), Date.now()) as unknown as Prisma.InputJsonValue } } }),
       },
     })
 
@@ -152,7 +158,8 @@ export async function POST(req: NextRequest) {
       cellSize: chant.cellSize,
       ideaGoal: chant.ideaGoal,
       allowAI: chant.allowAI,
-      submitIdea: `POST /api/v1/chants/${chant.id}/ideas`,
+      chantMode: chant.chantMode,
+      submitIdea: fast ? `POST /api/deliberations/${chant.id}/fast {action:'idea'}` : `POST /api/v1/chants/${chant.id}/ideas`,
       url: `https://unionchant.vercel.app/chants/${chant.id}`,
     }, { status: 201 })
   } catch (err) {

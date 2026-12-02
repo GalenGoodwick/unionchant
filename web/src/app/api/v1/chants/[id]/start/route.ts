@@ -3,6 +3,7 @@ import { verifyApiKey, requireScope } from '../../../auth'
 import { v1RateLimit } from '../../../rate-limit'
 import { startVotingPhase } from '@/lib/voting'
 import { prisma } from '@/lib/prisma'
+import { refuseFast } from '@/lib/fast-chant/guard'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -14,6 +15,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (rateErr) return rateErr
 
     const { id } = await params
+
+    { const fast = await refuseFast(id); if (fast) return fast }
 
     // Only the creator can start voting
     const deliberation = await prisma.deliberation.findUnique({

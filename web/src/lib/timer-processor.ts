@@ -234,6 +234,7 @@ export async function checkAndTransitionDeliberation(deliberationId: string): Pr
       votingTimeoutMs: true,
       supermajorityEnabled: true,
       continuousFlow: true,
+      chantMode: true,
       _count: { select: { ideas: true } },
       cells: {
         select: { id: true, status: true, tier: true, discussionEndsAt: true, completedAt: true }
@@ -242,6 +243,8 @@ export async function checkAndTransitionDeliberation(deliberationId: string): Pr
   })
 
   if (!deliberation) return false
+  // a fast chant keeps its own clock (src/lib/fast-chant): nothing here applies to it
+  if (deliberation.chantMode === 'fast') return false
 
   let transitioned = false
 

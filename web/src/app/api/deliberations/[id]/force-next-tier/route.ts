@@ -4,6 +4,7 @@ import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { processCellResults, checkTierCompletion, forcePartialBatchResolution } from '@/lib/voting'
 import { tryAdvanceContinuousFlowTier } from '@/lib/continuous-flow'
+import { refuseFast } from '@/lib/fast-chant/guard'
 
 // POST /api/deliberations/[id]/force-next-tier
 // Allow creator to force process all active voting cells and advance tier
@@ -18,6 +19,8 @@ export async function POST(
     }
 
     const { id } = await params
+
+    { const fast = await refuseFast(id); if (fast) return fast }
 
     const user = await prisma.user.findUnique({
       where: { email: session.user.email },

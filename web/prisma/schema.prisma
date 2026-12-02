@@ -249,7 +249,7 @@ model Deliberation {
   cellSize              Int      @default(5)          // Participants per cell (3-7). Default 5.
   allowAI               Boolean  @default(true)       // Whether AI agents (isAI=true) can join
   isPublic              Boolean  @default(true)
-  chantMode             String   @default("classic")  // "classic" = 5:1 selection, "synthesis" = conversational creative cells, "swarm" = AI memory election (CMIC-Public-Swarm)
+  chantMode             String   @default("classic")  // "classic" = 5:1 selection (pure democratic), "fast" = Factory Chant people flow (FastChant row), "synthesis" = conversational creative cells, "swarm" = AI memory election (CMIC-Public-Swarm)
   swarmConfig           Json?    // swarm mode: { cellSize, quorum, dockTtlSec, maxBallotsPerAiPerCell, maxMemoriesPerAi } — see packages/cmic-public-swarm/DESIGN.md
 
   // Goal-based auto-start (null = unlimited/manual start)
@@ -298,6 +298,7 @@ model Deliberation {
   ideas         Idea[]
   cells         Cell[]
   batches       Batch[]          // Model A: batches for multi-cell evaluation
+  fastChant     FastChant?       // chantMode "fast": the whole chant as one state (src/lib/fast-chant)
   watchers      Watch[]
   predictions   Prediction[]
   podiums       Podium[]
@@ -1056,6 +1057,19 @@ model Integration {
   createdAt    DateTime  @default(now())
 
   @@index([userId])
+}
+
+// ============ FAST CHANTS ============
+
+// chantMode "fast" — the Factory Chant engine (src/lib/fast-chant/engine.ts) keeps a
+// whole chant as one state. Kept off Deliberation so ordinary chant reads never load it.
+// `rev` is the lock: every write is "update where rev = what I read", retried on a clash.
+model FastChant {
+  deliberationId String       @id
+  deliberation   Deliberation @relation(fields: [deliberationId], references: [id], onDelete: Cascade)
+  state          Json
+  rev            Int          @default(0)
+  updatedAt      DateTime     @updatedAt
 }
 
 // ============ EMBED TOKENS ============

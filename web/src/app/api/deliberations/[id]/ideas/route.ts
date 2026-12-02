@@ -9,6 +9,7 @@ import { checkDeliberationAccess } from '@/lib/privacy'
 import { checkRateLimit } from '@/lib/rate-limit'
 import { isTempUser } from '@/lib/auth'
 import { trackEvent } from '@/lib/funnel'
+import { refuseFast } from '@/lib/fast-chant/guard'
 
 // POST /api/deliberations/[id]/ideas - Submit a new idea
 export async function POST(
@@ -17,6 +18,7 @@ export async function POST(
 ) {
   try {
     const { id } = await params
+    { const fast = await refuseFast(id); if (fast) return fast }
     const session = await getServerSession(authOptions)
 
     if (!session?.user?.email) {
