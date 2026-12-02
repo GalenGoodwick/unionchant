@@ -25,6 +25,8 @@ import QrCodeButton from '@/components/QrCodeButton'
 import MarkdownEditor from '@/components/MarkdownEditor'
 import LinkifiedText from '@/components/LinkifiedText'
 import ReactMarkdown from 'react-markdown'
+import FastChantView from '@/components/FastChantView'
+import ChantModePicker, { type CreateMode } from '@/components/ChantModePicker'
 
 // ── PRESENCE COLORS (deterministic from user ID) ──
 const PRESENCE_COLORS = [
@@ -231,6 +233,7 @@ function ChantsPageContent() {
   const [createMode, setCreateMode] = useState(false)
   const [createQuestion, setCreateQuestion] = useState('')
   const [createDescription, setCreateDescription] = useState('')
+  const [createProcess, setCreateProcess] = useState<CreateMode>('classic') // classic (pure democratic) | fast (Factory Chant)
   const [createError, setCreateError] = useState('')
   const [creating, setCreating] = useState(false)
   const [createCommunityId, setCreateCommunityId] = useState<string | null>(null)
@@ -1122,7 +1125,7 @@ function ChantsPageContent() {
       const res = await fetch('/api/deliberations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: q, description: desc || undefined, ...(createCommunityId ? { communityId: createCommunityId } : {}), ...(createPodiumContextId ? { podiumContextId: createPodiumContextId } : {}) }),
+        body: JSON.stringify({ question: q, description: desc || undefined, ...(createProcess === 'fast' ? { chantMode: 'fast', ideaGoal: 0 } : {}), ...(createCommunityId ? { communityId: createCommunityId } : {}), ...(createPodiumContextId ? { podiumContextId: createPodiumContextId } : {}) }),
       })
       if (!res.ok) {
         // Session expired / not signed in — prompt sign-in and retry, don't leak "Unauthorized".
@@ -1168,7 +1171,7 @@ function ChantsPageContent() {
     } finally {
       setCreating(false)
     }
-  }, [createCommunityId, createPodiumContextId, prependChant, requireAuth])
+  }, [createCommunityId, createPodiumContextId, createProcess, prependChant, requireAuth])
 
   const handleCreateSubmit = useCallback(() => {
     const q = createQuestion.trim()
@@ -1275,7 +1278,7 @@ function ChantsPageContent() {
       const res = await fetch('/api/deliberations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: q, description: desc || undefined, communityId: dockedGroup.id, ...(groupCreatePodiumContextId ? { podiumContextId: groupCreatePodiumContextId } : {}) }),
+        body: JSON.stringify({ question: q, description: desc || undefined, communityId: dockedGroup.id, ...(createProcess === 'fast' ? { chantMode: 'fast', ideaGoal: 0 } : {}), ...(groupCreatePodiumContextId ? { podiumContextId: groupCreatePodiumContextId } : {}) }),
       })
       if (!res.ok) {
         if (res.status === 401) { requireAuth(() => { void doCreateGroupChant(q, desc) }); return }
@@ -1299,7 +1302,7 @@ function ChantsPageContent() {
     } finally {
       setGroupCreating(false)
     }
-  }, [dockedGroup, groupCreatePodiumContextId, prependChant, requireAuth])
+  }, [dockedGroup, groupCreatePodiumContextId, createProcess, prependChant, requireAuth])
 
   const handleGroupChantCreate = useCallback(() => {
     if (!dockedGroup) return
@@ -2231,6 +2234,7 @@ function ChantsPageContent() {
                     className="w-full bg-surface border-2 border-border/30 rounded px-3 py-2 text-sm text-foreground placeholder:text-muted-light outline-none focus:border-accent focus:shadow-[0_0_16px_rgba(8,145,178,0.2)] transition-all resize-none"
                     disabled={creating}
                   />
+                  <ChantModePicker value={createProcess} onChange={setCreateProcess} disabled={creating} />
                   {userGroups.length > 0 && (
                     <select
                       value={createCommunityId || ''}
@@ -2301,6 +2305,7 @@ function ChantsPageContent() {
               className="w-full bg-surface border-2 border-border/30 rounded px-3 py-2 text-sm text-foreground placeholder:text-muted-light outline-none focus:border-accent focus:shadow-[0_0_16px_rgba(8,145,178,0.2)] transition-all resize-none"
               disabled={groupCreating}
             />
+            <ChantModePicker value={createProcess} onChange={setCreateProcess} disabled={groupCreating} />
             <div className="w-full bg-surface border-2 border-border/30 rounded px-3 py-2 text-xs font-mono text-muted-light/60">
               Posting to <span style={{ color: '#fbbf24' }}>{dockedGroup?.name}</span>
             </div>
@@ -3608,6 +3613,9 @@ function ChantsPageContent() {
                   {isDocked && (
                     <div className="relative z-10 px-3 pb-3 animate-slideDown">
                       <div className="border-t border-border/30 pt-2.5">
+                        {/* FAST CHANT (chantMode 'fast'): its own screen — src/components/FastChantView.tsx */}
+                        {detail?.chantMode === 'fast' && <FastChantView id={detail.id} signedIn={!!session?.user} />}
+                        {detail?.chantMode !== 'fast' && (<>
                         {/* Loading indicator, shown in both normal and manage mode */}
                         {detailLoading && (
                           <div className="py-6 text-center">
@@ -4092,6 +4100,7 @@ function ChantsPageContent() {
                             )}
                           </div>
                         )}
+                        </>)}
                       </div>
                     </div>
                   )}

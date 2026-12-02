@@ -12,7 +12,7 @@ export interface ChantStatus {
   question: string
   description?: string | null
   phase: 'SUBMISSION' | 'VOTING' | 'COMPLETED' | 'ACCUMULATING' | 'PAUSED'
-  chantMode: 'classic' | 'synthesis'
+  chantMode: 'classic' | 'synthesis' | 'fast'
   allocationMode: string
   continuousFlow: boolean
   multipleIdeasAllowed: boolean

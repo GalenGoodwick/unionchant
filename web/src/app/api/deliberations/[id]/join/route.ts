@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { checkRateLimit } from '@/lib/rate-limit'
 import { startVotingPhase, addLateJoinerToCell } from '@/lib/voting'
 import { trackEvent } from '@/lib/funnel'
+import { checkDeliberationAccess } from '@/lib/privacy'
 
 // POST /api/deliberations/[id]/join - Join a deliberation
 export async function POST(
@@ -38,6 +39,19 @@ export async function POST(
 
     if (!deliberation) {
       return NextResponse.json({ error: 'Deliberation not found' }, { status: 404 })
+    }
+
+    // A fast chant seats people itself (src/lib/fast-chant): joining only records membership
+    if (deliberation.chantMode === 'fast') {
+      if (!deliberation.isPublic && !(await checkDeliberationAccess(id, session.user.email)).allowed) {
+        return NextResponse.json({ error: 'Deliberation not found' }, { status: 404 })
+      }
+      await prisma.deliberationMember.upsert({
+        where: { deliberationId_userId: { deliberationId: id, userId: user.id } },
+        update: {},
+        create: { deliberationId: id, userId: user.id, role: 'PARTICIPANT' },
+      })
+      return NextResponse.json({ joined: true, fast: true })
     }
 
     // Completed chants cannot be joined

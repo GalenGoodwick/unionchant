@@ -39,6 +39,7 @@ export interface ChantDetail {
   myCellIds: string[]
   inviteCode: string | null
   continuousFlow: boolean
+  chantMode?: string // 'classic' | 'fast' | 'synthesis' | 'swarm'
   myIdea: { id: string; text: string } | null
   podiumContext: { id: string; title: string } | null
 }
@@ -103,6 +104,7 @@ export function useChantDetail(chantId: string | null, skipAutoJoin = false) {
         myCellIds: data.myCellIds || [],
         inviteCode: data.inviteCode || null,
         continuousFlow: data.continuousFlow ?? false,
+        chantMode: data.chantMode || 'classic',
         myIdea: data.myIdea || null,
         podiumContext: data.podiumContext || null,
       }

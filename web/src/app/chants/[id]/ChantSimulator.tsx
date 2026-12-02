@@ -22,6 +22,7 @@ import FrameLayout from '@/components/FrameLayout'
 import ShareMenu from '@/components/ShareMenu'
 import FirstVisitTooltip from '@/components/FirstVisitTooltip'
 import SynthesisView from './SynthesisView'
+import FastChantView from '@/components/FastChantView'
 import { useToast } from '@/components/Toast'
 
 type Tab = 'join' | 'vote' | 'ideas' | 'submit' | 'discuss' | 'cells' | 'manage'
@@ -603,6 +604,18 @@ export default function ChantSimulator({ id, authToken }: { id: string; authToke
       <FrameLayout active="chants" showBack>
         <div className="min-h-full flex items-center justify-center px-4">
           <p className="text-error mb-2">{error || 'Chant not found'}</p>
+        </div>
+      </FrameLayout>
+    )
+  }
+
+  // ─── Fast Mode ─── Dockstar's Factory Chant: its own screen and route
+  if (status.chantMode === 'fast') {
+    return (
+      <FrameLayout active="chants" showBack>
+        <div className="px-4 py-3">
+          <h1 className="text-base font-semibold text-foreground leading-tight tracking-tight mb-3">{status.question}</h1>
+          <FastChantView id={id} authToken={authToken} signedIn={!!userId} />
         </div>
       </FrameLayout>
     )
