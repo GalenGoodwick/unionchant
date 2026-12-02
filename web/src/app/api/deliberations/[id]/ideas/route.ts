@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { resolveSimulatorUser } from '@/lib/simulator-auth'
 import { startVotingPhase, tryCreateContinuousFlowCell } from '@/lib/voting'
 import { moderateContent } from '@/lib/moderation'
 import { MAX_IDEA_LENGTH } from '@/lib/limits'
@@ -19,7 +18,9 @@ export async function POST(
   try {
     const { id } = await params
     { const fast = await refuseFast(id); if (fast) return fast }
-    const session = await getServerSession(authOptions)
+    // web session, or a partner member's embed/plugin token (one gate: lib/simulator-auth)
+    const who = await resolveSimulatorUser(req)
+    const session = who.authenticated && who.user.email ? { user: { email: who.user.email } } : null
 
     if (!session?.user?.email) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })

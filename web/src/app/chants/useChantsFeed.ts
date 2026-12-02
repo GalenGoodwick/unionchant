@@ -27,6 +27,7 @@ export interface Chant {
   isPinned: boolean
   tags: string[]
   continuousFlow: boolean
+  chantMode?: string // 'fast' shows a FAST badge
   podiumContext?: { id: string; title: string } | null
 }
 
@@ -85,6 +86,7 @@ export function useChantsFeed() {
         isPinned: d.isPinned ?? false,
         tags: d.tags || [],
         continuousFlow: d.continuousFlow ?? false,
+        chantMode: d.chantMode || 'classic',
         podiumContext: d.podiumContext || null,
       }))
 

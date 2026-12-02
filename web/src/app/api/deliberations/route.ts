@@ -60,6 +60,7 @@ export async function GET(req: NextRequest) {
           isPinned: true,
           upvoteCount: true,
           continuousFlow: true,
+          chantMode: true,
           allowAI: true,
           tags: true,
           currentTier: true,
@@ -175,16 +176,32 @@ export async function GET(req: NextRequest) {
         }
       }
 
+      // A fast chant's ideas and answer live in its FastChant state, not in Idea rows:
+      // count them (and find the answer, and whether you added one) in the database.
+      const fastIds = deliberations.filter(d => d.chantMode === 'fast').map(d => d.id)
+      const fast = new Map<string, { ideas: number; champion: string | null; mine: boolean }>()
+      if (fastIds.length) {
+        const rows = await prisma.$queryRaw<{ id: string; ideas: number; champion: string | null; mine: boolean }[]>`
+          SELECT f."deliberationId" AS id,
+            (SELECT count(*)::int FROM jsonb_array_elements(f.state->'ideas') e WHERE NOT (e ? 'slotOf')) AS ideas,
+            (SELECT e->>'text' FROM jsonb_array_elements(f.state->'ideas') e WHERE e->>'id' = f.state->>'champion' LIMIT 1) AS champion,
+            EXISTS (SELECT 1 FROM jsonb_array_elements(f.state->'ideas') e WHERE e->'by'->>'id' = ${userId ?? ''}) AS mine
+          FROM "FastChant" f WHERE f."deliberationId" = ANY(${fastIds})`
+        for (const r of rows) fast.set(r.id, { ideas: r.ideas, champion: r.champion, mine: r.mine })
+      }
+
       return deliberations.map(d => {
+        const f = fast.get(d.id)
         const voteCount = d.cells.filter(c => c.tier === d.currentTier).reduce((sum, c) => sum + c.participants.length, 0)
         const { cells: _cells, ...rest } = d
         return {
           ...rest,
           voteCount,
           viewerCount: viewerCounts[d.id] || 0,
-          champion: d.ideas[0] || null,
+          champion: f ? (f.champion ? { text: f.champion } : null) : d.ideas[0] || null,
+          ...(f && { _count: { ...d._count, ideas: f.ideas } }),
           userHasUpvoted: upvotedIds.has(d.id),
-          userStatus: userStatusMap.get(d.id) || null,
+          userStatus: f && userStatusMap.get(d.id) ? { ...userStatusMap.get(d.id), hasSubmittedIdea: f.mine } : userStatusMap.get(d.id) || null,
         }
       })
     })

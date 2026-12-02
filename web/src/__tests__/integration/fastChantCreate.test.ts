@@ -11,7 +11,7 @@ import type { Moec } from '@/lib/fast-chant/engine'
 const signedIn = { email: '' }
 vi.mock('next-auth', async (orig) => ({ ...(await orig<object>()), getServerSession: async () => (signedIn.email ? { user: { email: signedIn.email } } : null) }))
 
-import { POST as webCreate } from '@/app/api/deliberations/route'
+import { POST as webCreate, GET as feed } from '@/app/api/deliberations/route'
 import { POST as apiCreate } from '@/app/api/v1/chants/route'
 import { POST as fastAct, GET as fastView } from '@/app/api/deliberations/[id]/fast/route'
 
@@ -97,5 +97,20 @@ describe('creating a fast chant', () => {
     ids.communities.push(c.id)
     const res = await apiCreate(json('http://t/api/v1/chants', { question: `${tag} sneaky?`, chantMode: 'fast', communityId: c.id }, { authorization: `Bearer ${await keyFor(outsider.id)}` }))
     expect(res.status).toBe(403)
+  })
+
+  it("the feed shows a fast chant as fast, with its real idea count, its answer, and whether you added one", async () => {
+    const u = await person('feed'), other = await person('feedOther'); signedIn.email = u.email
+    const by = (x: { id: string; name: string | null }) => ({ id: x.id, name: x.name })
+    const state = { goal: 3, closed: true, unrestricted: false, batches: [], cells: [], roster: [], facilitators: [], n: 0, champion: 'b',
+      ideas: [{ id: 'a', text: 'mine', by: by(u), at: 1, tier: 1, state: 'out' }, { id: 'b', text: 'the winner', by: by(other), at: 2, tier: 2, state: 'champion' },
+        { id: 'c', text: 'third', by: by(other), at: 3, tier: 1, state: 'out' }, { id: 'w', text: 'wildcard copy', by: by(other), at: 4, tier: 2, state: 'out', slotOf: 'c' }] }
+    await prisma.deliberation.create({ data: { question: `${tag} feed?`, creatorId: other.id, chantMode: 'fast', phase: 'COMPLETED', tags: [tag], fastChant: { create: { state } } } })
+    const res = await feed(new NextRequest(`http://t/api/deliberations?tag=${tag}`))
+    const [d] = await res.json()
+    expect(d.chantMode).toBe('fast')
+    expect(d._count.ideas).toBe(3) // the wildcard copy is not a new idea
+    expect(d.champion).toEqual({ text: 'the winner' })
+    expect(d.userStatus.hasSubmittedIdea).toBe(true)
   })
 })

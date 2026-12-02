@@ -169,14 +169,20 @@ export default function ChantSimulator({ id, authToken }: { id: string; authToke
     }
   }, [id, joined])
 
-  const fetchingStatus = useRef(false)
+  // which sign-in a status read is in flight for: an embed's first read goes out before its member
+  // token arrives — that one must not block (or overwrite) the read made as the member
+  const fetchingStatus = useRef<string | null>(null)
+  const signInRef = useRef(authToken || '')
+  signInRef.current = authToken || ''
   const hasLoadedOnce = useRef(false)
   const tabInitializedRef = useRef(false)
   const fetchStatus = useCallback(async () => {
-    if (fetchingStatus.current) return // prevent stacking
-    fetchingStatus.current = true
+    const as = authToken || ''
+    if (fetchingStatus.current === as) return // prevent stacking
+    fetchingStatus.current = as
     try {
       const res = await authFetch(`/api/deliberations/${id}/status`)
+      if (as !== signInRef.current) return // a read made before the member signed in
       if (!res.ok) {
         // Don't kill the page on transient errors — only on first load
         if (!hasLoadedOnce.current) throw new Error('Failed to fetch')
@@ -224,9 +230,9 @@ export default function ChantSimulator({ id, authToken }: { id: string; authToke
       if (!hasLoadedOnce.current) setError((err as Error).message)
     } finally {
       setLoading(false)
-      fetchingStatus.current = false
+      if (fetchingStatus.current === as) fetchingStatus.current = null
     }
-  }, [id, authFetch, joined, showToast, session?.user?.id])
+  }, [id, authFetch, authToken, joined, showToast, session?.user?.id])
 
   const fetchComments = useCallback(async () => {
     try {
@@ -657,7 +663,7 @@ export default function ChantSimulator({ id, authToken }: { id: string; authToke
         return { id: i.id, text: i.text, status: 'IN_VOTING', tier: effectiveTier, totalXP: tierXP, totalVotes: 0, isChampion: false, author: { id: '', name: i.author.name } }
       })
     : status.ideas.filter(i => i.status === 'IN_VOTING')
-  const isCreator = userId && status.creator.id === session?.user?.id
+  const isCreator = userId && status.creator.id === (session?.user?.id || status.viewerId)
 
   // Group comments by ideaId
   const commentsByIdea: Record<string, CommentInfo[]> = {}

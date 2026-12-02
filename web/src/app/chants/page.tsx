@@ -3531,6 +3531,9 @@ function ChantsPageContent() {
                         <span className={`inline-flex items-center gap-0.5 px-1.5 py-px rounded border ${badge.color}`}>
                           {badge.label}{badge.sublabel && <span className="opacity-60"> {badge.sublabel}</span>}
                         </span>
+                        {chant.chantMode === 'fast' && (
+                          <span title="Fast — a room decides together, table by table" className="inline-flex items-center gap-0.5 px-1.5 py-px rounded border bg-warning/10 text-warning border-warning/30">FAST</span>
+                        )}
                         {chant.isCreator && (
                           <span className="inline-flex items-center gap-0.5 px-1.5 py-px rounded border bg-accent/10 text-accent border-accent/30">YOURS</span>
                         )}

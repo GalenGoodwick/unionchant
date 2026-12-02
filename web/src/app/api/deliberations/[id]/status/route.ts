@@ -207,6 +207,7 @@ export async function GET(
         hasVoted: votedTiers.includes(deliberation.currentTier),
         votedTiers,
         isMember: !!(deliberation.members && deliberation.members.length > 0),
+        viewerId: userId, // who asked (web session or a partner member's token) — the screen's "is this the creator"
         createdAt: deliberation.createdAt,
         inviteCode: deliberation.inviteCode,
         accumulationEnabled: deliberation.accumulationEnabled,
