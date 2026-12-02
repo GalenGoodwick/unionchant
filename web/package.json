@@ -11,6 +11,8 @@
     "test:watch": "vitest",
     "test:unit": "vitest run src/__tests__/unit",
     "test:integration": "vitest run src/__tests__/integration",
+    "test:fast": "TZ=America/Los_Angeles node --test src/__tests__/fast-chant/engine.test.mjs",
+    "fuzz:fast": "node src/__tests__/fast-chant/engine.fuzz.mjs",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:headed": "playwright test --headed",
