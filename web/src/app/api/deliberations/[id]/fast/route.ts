@@ -305,7 +305,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   await deliver(notes, id)
   if (hooks.idea) fireWebhookEvent('idea_submitted', { deliberationId: id, chantMode: 'fast', ideaId: hooks.idea.id, text: hooks.idea.text, userId })
   if (b.action === 'vote') fireWebhookEvent('vote_cast', { deliberationId: id, chantMode: 'fast', userId, batchId: b.batchId ?? null })
-  if (hooks.champion) fireWebhookEvent('winner_declared', { deliberationId: id, chantMode: 'fast', question: q, ideaId: hooks.champion.id, text: hooks.champion.text, result: resultOf(got.m) })
+  if (hooks.champion) fireWebhookEvent('winner_declared', { deliberationId: id, chantMode: 'fast', question: q, winnerId: hooks.champion.id, winnerText: hooks.champion.text, result: resultOf(got.m) })
   return NextResponse.json({ ok: true, ...extra })
 }
 
